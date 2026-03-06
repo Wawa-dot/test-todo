@@ -61,10 +61,17 @@ const server = http.createServer((req, res) => {
 
 // 处理流式请求
 function handleStreamRequest(messages, res) {
-  // 创建与简化版服务器完全相同的请求体
+  // 过滤和转换消息格式，确保符合API要求
+  const validMessages = messages
+    .filter(msg => msg.role === 'user' || msg.role === 'assistant' || msg.role === 'system')
+    .map(msg => ({
+      role: msg.role === 'assistant' && messages.indexOf(msg) === 0 ? 'system' : msg.role,
+      content: msg.content
+    }));
+  
   const requestBody = {
-    model: 'xop3qwen1b7',
-    messages: messages,
+    model: 'xopqwen35397b',
+    messages: validMessages,
     max_tokens: 4000,
     temperature: 0.7,
     stream: true
@@ -74,7 +81,7 @@ function handleStreamRequest(messages, res) {
   const options = {
     hostname: 'maas-api.cn-huabei-1.xf-yun.com',
     port: 443,
-    path: '/v1/chat/completions',
+    path: '/v2/chat/completions',
     method: 'POST',
     timeout: 30000,
     headers: {
@@ -88,7 +95,7 @@ function handleStreamRequest(messages, res) {
   console.log('发送到MaaS的请求体:', JSON.stringify(requestBody, null, 2));
   console.log('请求选项:', JSON.stringify(options, null, 2));
   
-  // 创建请求（与简化版服务器完全相同的方式）
+  // 创建请求
   const maasReq = https.request(options, (maasRes) => {
     console.log('\n=== MaaS API 响应 ===');
     console.log('状态码:', maasRes.statusCode);
@@ -100,13 +107,20 @@ function handleStreamRequest(messages, res) {
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     
-    // 直接将MaaS响应的数据发送给客户端
-    maasRes.pipe(res);
+    let dataReceived = false;
     
-    // 响应结束时记录日志
+    // 监听数据块
+    maasRes.on('data', (chunk) => {
+      dataReceived = true;
+      console.log('收到数据块:', chunk.toString());
+      res.write(chunk);
+    });
+    
+    // 响应结束
     maasRes.on('end', () => {
       console.log('\n=== 响应结束 ===');
-      // 不再手动发送[DONE]，因为pipe()已经关闭了连接
+      console.log('是否收到数据:', dataReceived);
+      res.end();
     });
   });
   

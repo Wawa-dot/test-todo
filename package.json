@@ -10,9 +10,12 @@
   },
   "dependencies": {
     "element-plus": "^2.12.0",
+    "markdown-it": "^14.1.1",
     "pinia": "^3.0.4",
+    "recordrtc": "^5.6.2",
     "vue": "^3.5.24",
-    "vue-router": "^4.6.3"
+    "vue-router": "^4.6.3",
+    "vue3-virtual-scroller": "^0.2.3"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.1",
