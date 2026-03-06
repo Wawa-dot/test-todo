@@ -67,7 +67,7 @@ import {
           <div style="flex: 1;"></div>
           
           <!-- 标题居中 -->
-          <h2>小橘前端练习</h2>
+          <h2>小橘子前端练习</h2>
           
           <!-- 右侧占位元素 -->
           <div style="flex: 1;"></div>
