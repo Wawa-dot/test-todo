@@ -1,23 +1,32 @@
 <script setup>
 import { Microphone } from '@element-plus/icons-vue'
 import { useVoiceRecorder } from '../../composables/useVoiceRecorder'
+import { useVoiceState } from '../../composables/useVoiceState'
 import { ElMessage } from 'element-plus'
 
 const emit = defineEmits(['record-complete'])
 
 const { isRecording, startRecording, stopRecording } = useVoiceRecorder()
+const { setState } = useVoiceState()
 
 const handleClick = async () => {
   if (isRecording.value) {
+    setState('processing')
     const text = await stopRecording()
     if (text) {
       emit('record-complete', text)
+      setState('done')
+      setTimeout(() => setState('idle'), 500)
+    } else {
+      setState('idle')
     }
   } else {
     try {
       await startRecording()
+      setState('recording')
     } catch (error) {
       ElMessage.error(error.message)
+      setState('idle')
     }
   }
 }

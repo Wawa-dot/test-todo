@@ -1,62 +1,52 @@
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
-import { RecycleScroller } from 'vue3-virtual-scroller'
+import { ref, computed, watch } from 'vue'
+import { DynamicScroller, DynamicScrollerItem } from 'vue3-virtual-scroller'
 import 'vue3-virtual-scroller/dist/vue3-virtual-scroller.css'
 import MessageItem from './MessageItem.vue'
 import StreamingIndicator from './StreamingIndicator.vue'
+import { useVoiceState } from '../../composables/useVoiceState'
+import { useAutoScroll } from '../../composables/useAutoScroll'
 
 const props = defineProps({
   messages: Array,
   isGenerating: Boolean
 })
 
+const { voiceState } = useVoiceState()
+const scrollContainer = ref(null)
+const { scrollToBottom, handleScroll } = useAutoScroll(scrollContainer)
+
+const useVirtual = computed(() => props.messages.length > 50)
+
 defineExpose({ scrollToBottom })
 
-const scrollContainer = ref(null)
-const useVirtual = computed(() => props.messages.length > 50)
-const isUserScrolling = ref(false)
-let scrollTimeout = null
-
-const handleScroll = () => {
-  isUserScrolling.value = true
-  clearTimeout(scrollTimeout)
-  scrollTimeout = setTimeout(() => {
-    const container = scrollContainer.value
-    if (container) {
-      const { scrollTop, scrollHeight, clientHeight } = container
-      isUserScrolling.value = scrollHeight - scrollTop - clientHeight > 100
-    }
-  }, 150)
-}
-
-function scrollToBottom() {
-  if (isUserScrolling.value) return
-  nextTick(() => {
-    const container = scrollContainer.value
-    if (container) {
-      container.scrollTop = container.scrollHeight
-    }
-  })
-}
-
-watch(() => props.messages.length, () => {
-  if (!isUserScrolling.value) scrollToBottom()
-})
+watch(() => props.messages.length, () => scrollToBottom())
 </script>
 
 <template>
   <div class="message-list" ref="scrollContainer" @scroll="handleScroll">
-    <RecycleScroller
+    <div v-if="voiceState === 'recording'" class="recording-banner">
+      🎤 正在录音...
+    </div>
+    
+    <DynamicScroller
       v-if="useVirtual"
       :items="messages"
-      :item-size="120"
+      :min-item-size="80"
       key-field="id"
       class="scroller"
     >
-      <template #default="{ item }">
-        <MessageItem :message="item" />
+      <template #default="{ item, index, active }">
+        <DynamicScrollerItem
+          :item="item"
+          :active="active"
+          :data-index="index"
+        >
+          <MessageItem :message="item" />
+          
+        </DynamicScrollerItem>
       </template>
-    </RecycleScroller>
+    </DynamicScroller>
     
     <div v-else class="messages-wrapper">
       <MessageItem
@@ -76,6 +66,20 @@ watch(() => props.messages.length, () => {
   overflow-y: auto;
   padding: 20px;
   background: #fafafa;
+  position: relative;
+}
+
+.recording-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #ffc107;
+  color: #333;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
 }
 
 .scroller {

@@ -3,7 +3,6 @@ import { ref, defineAsyncComponent } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useChat } from '../composables/useChat'
 import { useStreamChat } from '../composables/useStreamChat'
-import { useVoiceRecorder } from '../composables/useVoiceRecorder'
 
 const MessageList = defineAsyncComponent(() => import('../components/chat/MessageList.vue'))
 const ChatInput = defineAsyncComponent(() => import('../components/chat/ChatInput.vue'))
@@ -13,8 +12,7 @@ const messageListRef = ref(null)
 const inputText = ref('')
 
 const { messages, isGenerating, addMessage } = useChat()
-const { streamChat } = useStreamChat()
-const { isRecording } = useVoiceRecorder()
+const { streamChat, stopGeneration } = useStreamChat()
 
 addMessage('assistant', '你好！我是你的AI助手，有什么可以帮助你的吗？')
 
@@ -22,6 +20,7 @@ const handleSend = async (content) => {
   addMessage('user', content)
   isGenerating.value = true
 
+  //   // 2. 准备 API 需要的历史记录
   const apiMessages = messages.value.map(m => ({
     role: m.role,
     content: m.content
@@ -31,21 +30,26 @@ const handleSend = async (content) => {
   addMessage('assistant', '')
 
   await streamChat(
-    apiMessages,
-    (token) => {
-      messages.value[aiMessageIndex].content += token
-      messageListRef.value?.scrollToBottom()
+    apiMessages,   // 参数1：消息历史
+    (token) => {  // 参数2：onChunk，每收到一个字执行
+      messages.value[aiMessageIndex].content += token     // 实时更新 AI 消息内容
+      messageListRef.value?.scrollToBottom()             // // 实时滚动到底部
     },
-    () => {
+    () => {                                            //  // 参数3：onComplete，流结束执行
       isGenerating.value = false
       messageListRef.value?.scrollToBottom()
     },
-    (error) => {
+    (error) => {                                        // // 参数4：onError，出错执行
       isGenerating.value = false
       ElMessage.error('获取回复失败')
       console.error(error)
     }
   )
+}
+
+const handleStop = () => {
+  stopGeneration()
+  isGenerating.value = false
 }
 
 const handleVoiceComplete = (text) => {
@@ -61,7 +65,7 @@ const handleVoiceComplete = (text) => {
 
     <div class="input-area">
       <Suspense>
-        <ChatInput v-model="inputText" :disabled="isGenerating" :is-recording="isRecording" @send="handleSend" />
+        <ChatInput v-model="inputText" :disabled="isGenerating" :is-generating="isGenerating" @send="handleSend" @stop="handleStop" />
       </Suspense>
       <Suspense>
         <VoiceRecorder @record-complete="handleVoiceComplete" />

@@ -1,14 +1,19 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { debounce } from '../../utils/debounce'
+import { useVoiceState } from '../../composables/useVoiceState'
 
 const props = defineProps({
   disabled: Boolean,
   isRecording: Boolean,
-  modelValue: String
+  modelValue: String,
+  isGenerating: Boolean
 })
 
-const emit = defineEmits(['send', 'input', 'update:modelValue'])
+const { voiceState } = useVoiceState()
+const isVoiceActive = computed(() => voiceState.value !== 'idle')
+
+const emit = defineEmits(['send', 'input', 'update:modelValue', 'stop'])
 
 const inputValue = ref('')
 
@@ -28,7 +33,7 @@ watch(inputValue, (newVal) => {
 })
 
 const handleSend = () => {
-  if (!inputValue.value.trim() || props.disabled) return
+  if (!inputValue.value.trim() || props.disabled || isVoiceActive.value) return
   
   emit('send', inputValue.value.trim())
   inputValue.value = ''
@@ -49,12 +54,20 @@ const handleKeydown = (e) => {
       type="textarea"
       :rows="3"
       placeholder="输入消息..."
-      :disabled="disabled || isRecording"
+      :disabled="disabled || isVoiceActive"
       @keydown="handleKeydown"
     />
     <el-button
+      v-if="isGenerating"
+      type="danger"
+      @click="emit('stop')"
+    >
+      停止
+    </el-button>
+    <el-button
+      v-else
       type="primary"
-      :disabled="disabled || isRecording || !inputValue.trim()"
+      :disabled="disabled || isVoiceActive || !inputValue.trim()"
       @click="handleSend"
     >
       发送
